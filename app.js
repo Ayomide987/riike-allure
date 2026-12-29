@@ -78,7 +78,7 @@ function renderCart() {
   const box = document.getElementById("cartItems");
   box.innerHTML = items.length ? items.map(({ key, p, variant, img, qty }) => `
     <div class="cart-item">
-      <img class="cart-thumb" src="${ROOT}${escHtml(img || p.img)}" alt="${escHtml(p.name)}${variant ? " - " + escHtml(variant) : ""}" loading="lazy">
+      <img class="cart-thumb" src="https://riikeallure.com/${escHtml(img || p.img)}" alt="${escHtml(p.name)}${variant ? " - " + escHtml(variant) : ""}" loading="lazy">
       <div class="cart-item-body">
         <strong>${escHtml(p.name)}</strong>
         ${variant ? `<span class="cart-variant">Type: ${escHtml(variant)}</span>` : ""}
@@ -161,7 +161,7 @@ function orderMessage() {
   const total = items.reduce((s, x) => s + (x.p.price || 0) * x.qty, 0);
   return `Hello Riike Allure! I would love to order:\n${lines.join("\n")}\nKnown total: ${money(total)}\nPlease confirm availability, delivery and payment. Thank you!`;
 }
-document.getElementById("copyOrder").addEventListener("click", async () => {
+document.getElementById("copyOrder")?.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(orderMessage());
     document.getElementById("copyNote").textContent =
@@ -191,7 +191,7 @@ if (grid) {
   function apply() {
     const q = (searchEl.value || "").trim().toLowerCase();
     let shown = cards.filter(c =>
-      (filter === "all" || c.dataset.cat === filter) &&
+      (filter === "all" || c.dataset.cat === filter) && (!window.__riikeView || c.dataset.budget===window.__riikeView || (c.dataset.tags||"").split(" ").includes(window.__riikeView)) && (!window.__riikeView || c.dataset.budget===window.__riikeView || (c.dataset.tags||"").split(" ").includes(window.__riikeView)) && (!window.__riikeView || c.dataset.budget===window.__riikeView || (c.dataset.tags||"").split(" ").includes(window.__riikeView)) &&
       (!q || c.textContent.toLowerCase().includes(q)));
     if (sortEl.value === "low") shown.sort((a, b) => (a.dataset.price || 1e9) - (b.dataset.price || 1e9));
     if (sortEl.value === "high") shown.sort((a, b) => (b.dataset.price || -1) - (a.dataset.price || -1));
@@ -237,3 +237,52 @@ if (window.matchMedia("(pointer:fine)").matches) {
     });
   }, true);
 }
+
+// Mobile autoplay: muted inline videos, play on load + when visible,
+// retry on first touch/click, tap-to-play overlay if the browser blocks it.
+(function () {
+  const videos = [...document.querySelectorAll("video[data-autoplay-video]")];
+  if (!videos.length) return;
+  function overlayFor(v) {
+    const wrap = v.closest(".about-video-wrap");
+    return wrap ? wrap.querySelector(".video-play-btn") : null;
+  }
+  function tryPlay(v) {
+    v.muted = true;
+    v.defaultMuted = true;
+    v.playsInline = true;
+    const btn = overlayFor(v);
+    const p = v.play();
+    if (p && p.catch) {
+      p.then(() => { if (btn) btn.hidden = true; })
+       .catch(() => { if (btn) btn.hidden = false; });
+    }
+  }
+  videos.forEach(v => {
+    v.muted = true;
+    v.defaultMuted = true;
+    v.setAttribute("muted", "");
+    v.setAttribute("playsinline", "");
+    v.setAttribute("webkit-playsinline", "");
+    const btn = overlayFor(v);
+    if (btn) btn.addEventListener("click", () => { btn.hidden = true; tryPlay(v); });
+    v.addEventListener("playing", () => { if (btn) btn.hidden = true; });
+    v.addEventListener("canplay", () => tryPlay(v), { once: true });
+    tryPlay(v);
+  });
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (e.isIntersecting) tryPlay(e.target);
+        else if (!e.target.paused) e.target.pause();
+      });
+    }, { threshold: 0.25 });
+    videos.forEach(v => io.observe(v));
+  }
+  const retryAll = () => videos.forEach(tryPlay);
+  ["pointerdown", "touchstart", "click"].forEach(evt =>
+    document.addEventListener(evt, retryAll, { once: true, passive: true }));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) retryAll();
+  });
+})();
